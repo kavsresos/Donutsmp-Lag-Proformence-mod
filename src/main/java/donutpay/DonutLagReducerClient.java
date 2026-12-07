@@ -50,8 +50,10 @@ ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
     client.execute(() -> {
         if (client.player != null) {
             client.player.sendSystemMessage(
-                    Component.literal("[Donut Savings] Join detected!")
+                    Component.literal("[Donut Savings] Testing balance command...")
             );
+
+            client.player.connection.sendCommand("bal");
         }
     });
 });
