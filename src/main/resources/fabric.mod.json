@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "id": "donutpay",
+  "id": "donutlagreducer",
   "version": "${version}",
-  "name": "Donut Pay",
-  "description": "Press a key to pay a set player a set amount.",
+  "name": "Donut Lag Reducer",
+  "description": "Reduces Lag on DonutSMP from floods by getting you max chunks and unloading any water that's more than half your max chunks away",
   "environment": "client",
   "entrypoints": {
-    "client": ["donutpay.DonutPayClient"]
+    "client": ["donutlagreducer.DonutLagReducerClient"]
   },
   "depends": {
     "fabricloader": ">=0.16.0",
