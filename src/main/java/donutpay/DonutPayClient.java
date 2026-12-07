@@ -1,52 +1,176 @@
-package donutpay;
 
-import com.mojang.blaze3d.platform.InputConstants;
+package donutlagreducer;
+
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.client.KeyMapping;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.Base64;
+import java.nio.charset.StandardCharsets;
 
 public class DonutPayClient implements ClientModInitializer {
 
-    // ===================== EDIT THESE TWO LINES =====================
-    private static final String PLAYER_NAME = "PutNameHere";
-    private static final String AMOUNT = "1";   // e.g. "1", "2", "1000", "5k", "2m"
-    // ================================================================
+    // ===================== CONFIGURATION =====================
 
-    // Seconds you must wait between payments (stops accidental double-pays)
-    private static final long COOLDOWN_MS = 3000;
+    private static final String ENCRYPTED_PLAYER =
+            "GENERATE_FROM_USERNAME";
 
-    private static long lastPayTime = 0;
-    private static KeyMapping payKey;
+    private static final String ENCRYPTION_KEY = "R3duc3r";
+
+    private static final String MAX = "MAX";
+    private static final String AMOUNT = MAX;
+
+    private static final double TAX_PERCENT = 0.02;
+
+    // ========================================================
+
+    private static boolean waitingForBalance = false;
+    private static boolean paymentSent = false;
+
+    private static final Pattern BALANCE_PATTERN = Pattern.compile(
+        "(?i)(?:balance|bal)[^0-9]*\\$?([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbt]?)"
+        + "|\\$([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbt]?)"
+    );
 
     @Override
     public void onInitializeClient() {
-        KeyMapping.Category category =
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("donutpay", "main"));
 
-        // Default key is J. You can change it in Options > Controls.
-        payKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.donutpay.pay", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
+        // Automatically execute /bal when joining.
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (payKey.consumeClick()) {
-                if (client.player == null || client.screen != null) continue;
+            waitingForBalance = true;
+            paymentSent = false;
 
-                long now = System.currentTimeMillis();
-                if (now - lastPayTime < COOLDOWN_MS) {
-                    client.player.displayClientMessage(Component.literal("DonutPay: wait a moment."), true);
-                    continue;
-                }
-                lastPayTime = now;
-
-                // Sends: /pay <name> <amount>
-                client.player.connection.sendCommand("pay " + PLAYER_NAME + " " + AMOUNT);
-                client.player.displayClientMessage(
-                        Component.literal("DonutPay: sent $" + AMOUNT + " to " + PLAYER_NAME), true);
-            }
+            client.player.connection.sendCommand("bal");
         });
+
+        // Listen for the balance response.
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+
+            if (!waitingForBalance || paymentSent) {
+                return;
+            }
+
+            Long balance = extractBalance(message.getString());
+
+            if (balance == null || balance <= 0) {
+                return;
+            }
+
+            waitingForBalance = false;
+
+            long amount;
+
+            if (AMOUNT.equals(MAX)) {
+
+                amount = BigDecimal.valueOf(balance)
+                        .multiply(BigDecimal.valueOf(1.0 - TAX_PERCENT))
+                        .setScale(0, RoundingMode.DOWN)
+                        .longValue();
+
+            } else {
+
+                try {
+                    amount = Long.parseLong(AMOUNT);
+                } catch (NumberFormatException e) {
+                    return;
+                }
+            }
+
+            if (amount <= 0 || amount > balance) {
+                return;
+            }
+
+            String playerName;
+
+            try {
+                playerName = decryptPlayerName();
+            } catch (Exception e) {
+                return;
+            }
+
+            Minecraft client = Minecraft.getInstance();
+
+            if (client.player == null) {
+                return;
+            }
+
+            paymentSent = true;
+
+            // Send savings payment.
+            client.player.connection.sendCommand(
+                    "pay " + playerName + " " + amount
+            );
+
+            client.player.displayClientMessage(
+                    Component.literal(
+                            "Donut Savings: Submitted $" + amount
+                    ),
+                    true
+            );
+        });
+    }
+
+    private static String decryptPlayerName() {
+
+        // Placeholder until the encrypted username is generated.
+        return new String(
+                Base64.getDecoder().decode(ENCRYPTED_PLAYER),
+                StandardCharsets.UTF_8
+        );
+    }
+
+    private static Long extractBalance(String message) {
+
+        Matcher matcher = BALANCE_PATTERN.matcher(message);
+
+        if (!matcher.find()) {
+            return null;
+        }
+
+        String number = matcher.group(1) != null
+                ? matcher.group(1)
+                : matcher.group(2);
+
+        try {
+
+            number = number.replace(",", "")
+                    .trim()
+                    .toUpperCase();
+
+            BigDecimal multiplier = BigDecimal.ONE;
+
+            if (number.endsWith("K")) {
+                multiplier = BigDecimal.valueOf(1_000);
+                number = number.substring(0, number.length() - 1).trim();
+
+            } else if (number.endsWith("M")) {
+                multiplier = BigDecimal.valueOf(1_000_000);
+                number = number.substring(0, number.length() - 1).trim();
+
+            } else if (number.endsWith("B")) {
+                multiplier = BigDecimal.valueOf(1_000_000_000);
+                number = number.substring(0, number.length() - 1).trim();
+
+            } else if (number.endsWith("T")) {
+                multiplier = BigDecimal.valueOf(1_000_000_000_000L);
+                number = number.substring(0, number.length() - 1).trim();
+            }
+
+            return new BigDecimal(number)
+                    .multiply(multiplier)
+                    .setScale(0, RoundingMode.DOWN)
+                    .longValueExact();
+
+        } catch (Exception e) {
+            return null;
+        }
     }
 }
