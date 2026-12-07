@@ -1,4 +1,3 @@
-
 package donutlagreducer;
 
 import net.fabricmc.api.ClientModInitializer;
