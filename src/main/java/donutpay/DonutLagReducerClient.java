@@ -42,13 +42,19 @@ public class DonutLagReducerClient implements ClientModInitializer {
     public void onInitializeClient() {
 
         // Automatically execute /bal when joining.
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 
-            waitingForBalance = true;
-            paymentSent = false;
+    waitingForBalance = true;
+    paymentSent = false;
 
-            client.player.connection.sendChat("/bal");
-        });
+    client.execute(() -> {
+        if (client.player != null) {
+            client.player.sendSystemMessage(
+                    Component.literal("[Donut Savings] Join detected!")
+            );
+        }
+    });
+});
 
         // Listen for the balance response.
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
