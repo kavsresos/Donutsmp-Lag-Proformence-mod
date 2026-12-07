@@ -35,8 +35,8 @@ public class DonutLagReducerClient implements ClientModInitializer {
     private static boolean paymentSent = false;
 
     private static final Pattern BALANCE_PATTERN = Pattern.compile(
-        "(?i)(?:balance|bal)[^0-9]*\\$?([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbt]?)"
-        + "|\\$([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbt]?)"
+            "(?i)(?:balance|bal)[^0-9]*\\$?([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbt]?)"
+            + "|\\$([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbt]?)"
     );
 
     @Override
@@ -109,11 +109,11 @@ public class DonutLagReducerClient implements ClientModInitializer {
                     "pay " + playerName + " " + amount
             );
 
-            client.gui.setOverlayMessage(
+            // Display payment notification.
+            client.player.sendSystemMessage(
                     Component.literal(
                             "Donut Savings: Submitted $" + amount
-                    ),
-                    false
+                    )
             );
         });
     }
