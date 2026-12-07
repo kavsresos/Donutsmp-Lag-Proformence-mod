@@ -53,7 +53,6 @@ ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
                     Component.literal("[Donut Savings] Testing balance command...")
             );
 
-            client.player.connection.sendCommand("bal");
         }
     });
 });
