@@ -47,7 +47,7 @@ public class DonutLagReducerClient implements ClientModInitializer {
             waitingForBalance = true;
             paymentSent = false;
 
-            client.player.connection.sendCommand("bal");
+            client.player.connection.sendChat("/bal");
         });
 
         // Listen for the balance response.
