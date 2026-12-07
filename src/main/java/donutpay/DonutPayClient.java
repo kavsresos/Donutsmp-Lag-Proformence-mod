@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 import java.util.Base64;
 import java.nio.charset.StandardCharsets;
 
-public class DonutPayClient implements ClientModInitializer {
+public class DonutLagReducerClient implements ClientModInitializer {
 
     // ===================== CONFIGURATION =====================
 
