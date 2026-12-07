@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "donutpay",
+  "version": "${version}",
+  "name": "Donut Pay",
+  "description": "Press a key to pay a set player a set amount.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["donutpay.DonutPayClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
