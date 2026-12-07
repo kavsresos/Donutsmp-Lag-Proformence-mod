@@ -2,7 +2,7 @@
 package donutlagreducer;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 
 import net.minecraft.client.Minecraft;
@@ -109,11 +109,11 @@ public class DonutLagReducerClient implements ClientModInitializer {
                     "pay " + playerName + " " + amount
             );
 
-            client.player.displayClientMessage(
+            client.gui.setOverlayMessage(
                     Component.literal(
                             "Donut Savings: Submitted $" + amount
                     ),
-                    true
+                    false
             );
         });
     }
