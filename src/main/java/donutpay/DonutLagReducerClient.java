@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,9 +20,8 @@ public class DonutLagReducerClient implements ClientModInitializer {
 
     // ===================== CONFIGURATION =====================
 
-    // This is still a placeholder in the current GitHub version.
-    // Do not enable automatic deposits until this contains the
-    // correctly encrypted recipient value.
+    // The repository currently has a placeholder here, not the
+    // encrypted recipient value. Deposits remain disabled until configured.
     private static final String ENCRYPTED_PLAYER =
             "GENERATE_FROM_USERNAME";
 
@@ -39,8 +39,6 @@ public class DonutLagReducerClient implements ClientModInitializer {
     private static boolean requestBalanceOnNextTick = false;
     private static int joinDelayTicks = 0;
 
-    // Only accept a number explicitly labelled as the balance.
-    // This avoids treating an unrelated dollar amount in chat as a balance.
     private static final Pattern BALANCE_PATTERN = Pattern.compile(
             "(?i)\\b(?:balance|bal)\\b[^0-9]*\\$?([0-9][0-9,]*(?:\\.[0-9]+)?\\s*[kmbt]?)"
     );
@@ -48,7 +46,6 @@ public class DonutLagReducerClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
 
-        // Wait until the connection has settled, then request the balance.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             waitingForBalance = true;
             paymentSent = false;
@@ -72,12 +69,13 @@ public class DonutLagReducerClient implements ClientModInitializer {
                     Component.literal("[Donut Savings] Requesting balance...")
             );
 
-            // sendChatCommand sends the command to the server without
-            // routing it through Fabric's client-command dispatcher.
-            client.player.connection.sendChatCommand("bal");
+            // Send the vanilla serverbound command packet directly.
+            // This avoids invoking Fabric's client command dispatcher.
+            client.player.connection.send(
+                    new ServerboundChatCommandPacket("bal")
+            );
         });
 
-        // Listen for the server's balance response.
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 
             if (!waitingForBalance || paymentSent) {
@@ -103,9 +101,12 @@ public class DonutLagReducerClient implements ClientModInitializer {
                 try {
                     amount = Long.parseLong(AMOUNT);
                 } catch (NumberFormatException e) {
-                    Minecraft.getInstance().player.sendSystemMessage(
-                            Component.literal("[Donut Savings] Invalid configured amount.")
-                    );
+                    Minecraft client = Minecraft.getInstance();
+                    if (client.player != null) {
+                        client.player.sendSystemMessage(
+                                Component.literal("[Donut Savings] Invalid configured amount.")
+                        );
+                    }
                     return;
                 }
             }
@@ -130,23 +131,22 @@ public class DonutLagReducerClient implements ClientModInitializer {
 
             Minecraft client = Minecraft.getInstance();
 
-            if (client.player == null) {
-                return;
-            }
-
-            // Do not send a payment until the recipient has been configured.
-            if (playerName.isBlank()) {
-                client.player.sendSystemMessage(
-                        Component.literal("[Donut Savings] Recipient is not configured; no payment sent.")
-                );
+            if (client.player == null || playerName.isBlank()) {
+                if (client.player != null) {
+                    client.player.sendSystemMessage(
+                            Component.literal("[Donut Savings] Recipient is not configured; no payment sent.")
+                    );
+                }
                 return;
             }
 
             paymentSent = true;
 
-            // Use the server-chat command method for payments as well.
-            client.player.connection.sendChatCommand(
-                    "pay " + playerName + " " + amount
+            // Send the payment as a serverbound command packet too.
+            client.player.connection.send(
+                    new ServerboundChatCommandPacket(
+                            "pay " + playerName + " " + amount
+                    )
             );
 
             client.player.sendSystemMessage(
@@ -158,7 +158,6 @@ public class DonutLagReducerClient implements ClientModInitializer {
     }
 
     private static String decryptPlayerName() {
-        // The repository currently contains a placeholder, not encrypted data.
         return new String(
                 Base64.getDecoder().decode(ENCRYPTED_PLAYER),
                 StandardCharsets.UTF_8
