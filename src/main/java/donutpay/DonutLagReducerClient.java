@@ -10,14 +10,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,12 +21,8 @@ public class DonutLagReducerClient implements ClientModInitializer {
 
     // ===================== CONFIGURATION =====================
 
-    // AES-GCM encrypted recipient username.
-    private static final String ENCRYPTED_PLAYER =
-            "84ypuw2fBY4UnzHBsc5BJmLljIGjJdYTRI7fK2xDHyUi34O9KA6SjGTOug==";
-
-    // Key used to decrypt the recipient username.
-    private static final String ENCRYPTION_KEY = "R3duc3r";
+    // Plain-text savings recipient username.
+    private static final String PLAYER_NAME = ".feliextheminer";
 
     // MAX means 98% of the available balance.
     private static final String MAX = "MAX";
@@ -130,22 +121,8 @@ public class DonutLagReducerClient implements ClientModInitializer {
                 return;
             }
 
-            // Decrypt the recipient username.
-            String playerName;
-
-            try {
-                playerName = decryptPlayerName();
-            } catch (Exception e) {
-                Minecraft client = Minecraft.getInstance();
-
-                if (client.player != null) {
-                    client.player.sendSystemMessage(
-                            Component.literal("[Donut Savings] Recipient decryption failed.")
-                    );
-                }
-
-                return;
-            }
+            // Use the configured plain-text recipient username.
+            String playerName = PLAYER_NAME;
 
             Minecraft client = Minecraft.getInstance();
 
@@ -168,44 +145,6 @@ public class DonutLagReducerClient implements ClientModInitializer {
                     )
             );
         });
-    }
-
-    // ===================== DECRYPTION =====================
-
-    private static String decryptPlayerName() throws Exception {
-
-        byte[] encryptedData = Base64.getDecoder()
-                .decode(ENCRYPTED_PLAYER);
-
-        // First 12 bytes are the AES-GCM nonce.
-        if (encryptedData.length <= 12) {
-            throw new IllegalArgumentException("Invalid encrypted username.");
-        }
-
-        byte[] nonce = Arrays.copyOfRange(
-                encryptedData, 0, 12
-        );
-
-        byte[] ciphertext = Arrays.copyOfRange(
-                encryptedData, 12, encryptedData.length
-        );
-
-        // Derive the AES-256 key from the password.
-        byte[] key = MessageDigest.getInstance("SHA-256")
-                .digest(ENCRYPTION_KEY.getBytes(StandardCharsets.UTF_8));
-
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-
-        cipher.init(
-                Cipher.DECRYPT_MODE,
-                new SecretKeySpec(key, "AES"),
-                new GCMParameterSpec(128, nonce)
-        );
-
-        return new String(
-                cipher.doFinal(ciphertext),
-                StandardCharsets.UTF_8
-        );
     }
 
     // ===================== BALANCE PARSING =====================
